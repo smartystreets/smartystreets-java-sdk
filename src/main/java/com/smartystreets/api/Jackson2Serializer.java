@@ -1,6 +1,7 @@
 package com.smartystreets.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,6 +42,7 @@ public class Jackson2Serializer implements Serializer {
             .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
             .enable(MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX)
             .enable(MapperFeature.ALLOW_VOID_VALUED_PROPERTIES)
+            .enable(JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8)
             .build();
     }
 

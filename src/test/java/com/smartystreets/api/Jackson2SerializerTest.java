@@ -95,6 +95,17 @@ public class Jackson2SerializerTest {
     }
 
     @Test
+    public void testSerializeSpecialCharactersMatchesSmartySerializer() throws Exception {
+        List<com.smartystreets.api.us_street.Lookup> lookups = new ArrayList<>();
+        com.smartystreets.api.us_street.Lookup lookup = new com.smartystreets.api.us_street.Lookup("123 1/2 Main St, c/o \"Ann\" \\ Bo\t<x>&");
+        lookup.setUrbanization("Urb. Las Am\u00e9ricas");
+        lookup.setAddressee("Caf\u00e9 \uD83D\uDE00 \uD842\uDFB7 \u2028");
+        lookups.add(lookup);
+
+        assertArrayEquals(smartySerializer.serialize(lookups), jackson2Serializer.serialize(lookups));
+    }
+
+    @Test
     public void testSerializeUsZipCodeBatchMatchesSmartySerializer() throws Exception {
         ArrayList<Lookup> lookups = new ArrayList<>();
         Lookup lookup = new Lookup("Provo", "UT", "84604");
@@ -127,9 +138,9 @@ public class Jackson2SerializerTest {
     }
 
     @Test
-    public void testFeatureFlagsMatchJackson3Defaults() {
-        // SmartySerializer uses the Jackson 3 defaults. Each databind feature that exists in both
-        // versions must have the same state in Jackson2Serializer. Date and time features are not
+    public void testFeatureFlagsMatchJackson3Defaults() throws IOException {
+        // SmartySerializer uses the Jackson 3 defaults. Each databind and JSON read or write feature
+        // that exists in both versions must have the same state in Jackson2Serializer. Date and time features are not
         // compared: Jackson 3 keeps them in DateTimeFeature, and no SDK model has a date or time type.
         tools.jackson.databind.json.JsonMapper jackson3 = tools.jackson.databind.json.JsonMapper.builder().build();
         com.fasterxml.jackson.databind.ObjectMapper jackson2 = jackson2Serializer.getMapper();
@@ -143,6 +154,10 @@ public class Jackson2SerializerTest {
             want.put(f.name(), jackson3.isEnabled(f));
         for (tools.jackson.databind.cfg.EnumFeature f : tools.jackson.databind.cfg.EnumFeature.values())
             want.put(f.name(), jackson3.isEnabled(f));
+        for (tools.jackson.core.json.JsonWriteFeature f : tools.jackson.core.json.JsonWriteFeature.values())
+            want.put(f.name(), jackson3.isEnabled(f));
+        for (tools.jackson.core.json.JsonReadFeature f : tools.jackson.core.json.JsonReadFeature.values())
+            want.put(f.name(), jackson3.isEnabled(f));
 
         Map<String, Boolean> got = new TreeMap<>();
         for (com.fasterxml.jackson.databind.MapperFeature f : com.fasterxml.jackson.databind.MapperFeature.values())
@@ -153,6 +168,17 @@ public class Jackson2SerializerTest {
             got.put(f.name(), jackson2.isEnabled(f));
         for (com.fasterxml.jackson.databind.cfg.EnumFeature f : com.fasterxml.jackson.databind.cfg.EnumFeature.values())
             got.put(f.name(), jackson2.getDeserializationConfig().isEnabled(f));
+        try (com.fasterxml.jackson.core.JsonGenerator generator = jackson2.createGenerator(new java.io.ByteArrayOutputStream());
+             com.fasterxml.jackson.core.JsonParser parser = jackson2.createParser("{}".getBytes())) {
+            for (com.fasterxml.jackson.core.json.JsonWriteFeature f : com.fasterxml.jackson.core.json.JsonWriteFeature.values())
+                got.put(f.name(), f.mappedFeature() != null
+                        ? generator.isEnabled(f.mappedFeature())
+                        : f.enabledIn(generator.getFormatFeatures()));
+            for (com.fasterxml.jackson.core.json.JsonReadFeature f : com.fasterxml.jackson.core.json.JsonReadFeature.values())
+                got.put(f.name(), f.mappedFeature() != null
+                        ? parser.isEnabled(f.mappedFeature())
+                        : f.enabledIn(parser.getFormatFeatures()));
+        }
 
         List<String> different = new ArrayList<>();
         for (Map.Entry<String, Boolean> entry : want.entrySet()) {
