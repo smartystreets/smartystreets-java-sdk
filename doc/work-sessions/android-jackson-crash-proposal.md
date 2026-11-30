@@ -1,0 +1,159 @@
+# Proposal: Android crash with Jackson 3 below API 34
+
+- ClickUp: 86bd43txe ("[java-sdk] 5.1.0+ crashes on Android below API 34")
+- GitHub issue: smartystreets/smartystreets-java-sdk#98
+- Branch: `shaylee/CU-86bd43txe-android-jackson-crash` (from `master`)
+- Mode: propose, then implement
+
+## 1. Result: the crash is real
+
+The SDK crashes on Android API 33 when it reads or writes any API model with the default `SmartySerializer`.
+The cause is one call in Jackson 3: `Class.isRecord()`.
+Android adds this method only at API 34.
+
+### 1.1 Device test
+
+The test ran on the `Pixel_API_33` emulator (`sdk_gphone64_arm64`, API 33, ART).
+It used the SDK jar from `mvn package` on `master` and its runtime dependencies (`jackson-databind` 3.1.7, `jackson-core` 3.1.7, `jackson-annotations` 2.21, OkHttp 5.3.2).
+
+The test does these steps:
+
+1. It compiles a small check program (`AndroidCheck.java`) against the SDK jar.
+2. It converts the program and all jars to DEX with D8 9.4.14 (`--min-api 26`). D8 is the dexer that an Android Gradle build uses.
+3. It pushes the DEX jar to the emulator and runs it on ART with `app_process`.
+
+The test app is outside the repo, at `~/.claude/overnight/scratch/86bd43txe-android/`.
+The program uses the US Street fixture from `src/test/java/com/smartystreets/api/us_street/CandidateTest.java`.
+
+Result before the fix:
+
+| Case | Result |
+|---|---|
+| `SmartySerializer.deserialize` of the US Street fixture | FAIL: `NoSuchMethodError` |
+| `SmartySerializer.serialize` of a US Street `Lookup` | FAIL: `NoSuchMethodError` |
+| `StatusCodeSender` with a 401 JSON error body (Jackson 3 tree model) | PASS |
+| `ClientBuilder` with the default serializer, `us_street.Client.send()` | FAIL: `NoSuchMethodError` |
+
+Stack trace (deserialize case, shortened in the middle):
+
+```
+java.lang.NoSuchMethodError: No virtual method isRecord()Z in class Ljava/lang/Class; or its super classes (declaration of 'java.lang.Class' appears in /apex/com.android.art/javalib/core-oj.jar)
+	at tools.jackson.databind.JavaType.isRecordType(JavaType.java:309)
+	at tools.jackson.databind.introspect.BasicClassIntrospector.collectProperties(BasicClassIntrospector.java:239)
+	at tools.jackson.databind.introspect.BasicClassIntrospector.introspectForDeserialization(BasicClassIntrospector.java:195)
+	...
+	at tools.jackson.databind.ObjectMapper._readMapAndClose(ObjectMapper.java:2640)
+	at tools.jackson.databind.ObjectMapper.readValue(ObjectMapper.java:1649)
+	at com.smartystreets.api.SmartySerializer.deserialize(SmartySerializer.java:27)
+	at com.smartystreets.api.us_street.Client.send(Client.java:55)
+	at com.smartystreets.api.us_street.Client.send(Client.java:29)
+```
+
+The serialize case fails at the same frame, through `BasicClassIntrospector.introspectForSerialization` and `SmartySerializer.serialize(SmartySerializer.java:16)`.
+
+### 1.2 Jackson source reference
+
+- Jackson 3.1.7, `tools.jackson.databind.util.ClassUtil.isRecordType(Class)` calls `Class.isRecord()` directly (`javap -c`: `invokevirtual java/lang/Class.isRecord:()Z`).
+- `tools.jackson.databind.JavaType.isRecordType()` calls it too (frame `JavaType.java:309` above). `MapperConfigBase`, `BeanDeserializer`, `NativeImageUtil` and `RecordUtil` also refer to `Class.isRecord` or `Class.getRecordComponents`.
+- Bean introspection runs this check for every POJO type. Thus every model in the SDK hits it.
+- Jackson 2.21.8 does not call `Class.isRecord()` directly. Its `ClassUtil.isRecordType` uses a reflective `Method` (`IS_RECORD`) and returns `false` when the method does not exist. Thus Jackson 2 works on old Android.
+- Upstream report: FasterXML/jackson-databind#4840.
+
+### 1.3 Limits of the test
+
+- The device result covers API 33 only. Lower API levels are not tested.
+- The check runs on ART through `app_process`, not as an APK or an instrumented test. This machine has no Gradle and no Android build-tools, and the run rules forbid installs. ART, the boot class path and D8 are the same as for an app, so the `NoSuchMethodError` is the same.
+- The API 34+ control did not run. The `pixel` AVD targets `system-images/android-35`, and that image is not on disk.
+- The default HTTP transport (OkHttp `okhttp-jvm`) is not part of this check, except that it must load and build on ART.
+
+## 2. Options
+
+| # | Option | Cost | Risk | Breaking? |
+|---|---|---|---|---|
+| A | Go back to Jackson 2 (`com.fasterxml.jackson.core`) for all users | Medium: change `SmartySerializer`, `StatusCodeSender`, the example, the tests and `pom.xml`. | High for current users. Jackson 2 and 3 have different defaults (unknown properties, property order, null for primitives, enum `toString`). Users who pass Jackson 3 types or rely on the Jackson 3 dependency break. It reverses the 5.1.0 decision. | Yes: a public dependency change |
+| B | Keep Jackson 3 as the default. Add an optional Jackson 2 serializer that users pass through the existing `Serializer` interface (`ClientBuilder.withSerializer`) | Low: one new class, one `optional` Maven dependency, tests, README | Low. Current users see no change: same default, same transitive dependencies. Android users must add `jackson-databind` 2.x to their own build. The two serializers must keep the same behavior (a parity test covers this). | No: additive |
+| C | Publish a separate Android artifact (for example `smartystreets-java-sdk-android`) | High: a second artifact, a second release job, a Maven module split or a build profile, and long-term upkeep | Medium. Two artifacts can drift. Users can pull both by mistake. Release automation (`make publish`) must change. | Yes: a new artifact |
+| D | Document a minimum of Android API 34. Change no code | Very low: README only | High for Android users. Apps with `minSdk` below 34 cannot use SDK 5.1.0 or later at all. | No, but it drops support |
+
+## 3. Recommendation: option B
+
+Option B fixes the crash for Android users. It does not change anything for current Java users, and it is not a breaking change.
+Thus the stop rule (criterion 6) does not apply, and this branch implements it.
+
+### 3.1 Public API changes
+
+- New public class `com.smartystreets.api.Jackson2Serializer implements Serializer`, with a public no-argument constructor.
+- No other public API change. `SmartySerializer`, `ClientBuilder`, `StatusCodeSender`, the senders and the request and response classes do not change.
+
+### 3.2 Dependency changes
+
+- New dependency `com.fasterxml.jackson.core:jackson-databind` 2.21.8, with `<optional>true</optional>`.
+  - Maven and Gradle do not pass optional dependencies to consumers. Thus the dependency tree of current users does not change.
+  - Version 2.21.x uses `jackson-annotations` 2.21. Jackson 3.1.7 uses the same version, so the shared annotations jar does not change.
+- `tools.jackson.core:jackson-databind` 3.1.7 stays a normal dependency and stays the default.
+- Android users still need Jackson 3 on the class path. `StatusCodeSender` uses the Jackson 3 tree model to read error bodies, and that path works on API 33 (see 1.1).
+- The `jar-with-dependencies` assembly includes the project's optional dependencies. Thus that fat jar gets Jackson 2 classes (about 2 MB more). The packages differ (`com.fasterxml.jackson.databind` and `tools.jackson.databind`), so no class conflict occurs.
+
+### 3.3 Behavior of `Jackson2Serializer`
+
+Jackson 3 changed many defaults from Jackson 2. `Jackson2Serializer` sets the Jackson 2 mapper to the Jackson 3 defaults that can change the SDK's JSON:
+
+- `DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES`: off
+- `DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES`: on
+- `DeserializationFeature.FAIL_ON_TRAILING_TOKENS`: on
+- `DeserializationFeature.READ_ENUMS_USING_TO_STRING`: on
+- `SerializationFeature.WRITE_ENUMS_USING_TO_STRING`: on
+- `SerializationFeature.FAIL_ON_EMPTY_BEANS`: off
+- `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`: on
+- `MapperFeature.USE_GETTERS_AS_SETTERS`: off
+- `MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS`: off
+- `MapperFeature.DEFAULT_VIEW_INCLUSION`: off
+- `MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX`: on
+- Property inclusion `NON_NULL`, the same as `SmartySerializer`.
+
+The list comes from a comparison of the default feature flags of Jackson 3.1.7 `JsonMapper` and Jackson 2.21.8 `ObjectMapper`. Date and time flags are not in the list, because no SDK model uses `java.time` or `java.util.Date`.
+
+`Jackson2Serializer` builds the mapper one time and keeps it. A configured Jackson 2 `ObjectMapper` is thread-safe.
+
+### 3.4 Usage for Android users
+
+```groovy
+dependencies {
+    implementation 'com.smartystreets.api:smartystreets-java-sdk:<version>'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.8'
+}
+```
+
+```java
+ClientBuilder builder = new ClientBuilder(credentials)
+        .withSerializer(new Jackson2Serializer());
+```
+
+## 4. Layout
+
+| File | Change |
+|---|---|
+| `pom.xml` | Add `com.fasterxml.jackson.core:jackson-databind` 2.21.8 as `optional`. Do not change the version. |
+| `src/main/java/com/smartystreets/api/Jackson2Serializer.java` | New class. |
+| `src/test/java/com/smartystreets/api/Jackson2SerializerTest.java` | New. Same pattern as `SmartySerializerTest`. |
+| `src/test/java/com/smartystreets/api/SerializerParityTest.java` | New. Runs the fixtures of each response type and the batch lookups through both serializers, and compares the results. |
+| `README.md` | New "Android" section. |
+| `doc/work-sessions/android-jackson-crash-proposal.md` | This file. |
+
+Out of scope, and not changed: `Version.java`, the `pom.xml` version, the default serializer, `StatusCodeSender`, the sender chain, and the request and response classes.
+
+## 5. Checklist
+
+- [ ] Add the optional Jackson 2 dependency to `pom.xml`. Show with `mvn dependency:tree` that the non-optional tree does not change.
+- [ ] Add `Jackson2Serializer` with the settings in 3.3.
+- [ ] Add `Jackson2SerializerTest` (serialize, deserialize, empty payload), same pattern as `SmartySerializerTest`.
+- [ ] Add `SerializerParityTest`: each response type and each batch lookup gives the same result with both serializers.
+- [ ] Add the Android section to `README.md`.
+- [ ] Run `make test`. All tests pass.
+- [ ] Run the device check on API 33 with `ClientBuilder.withSerializer(new Jackson2Serializer())`. No crash.
+- [ ] Try the API 34+ control. Record the result.
+- [ ] Record the after-fix device result in this file (section 6).
+
+## 6. Result after the fix
+
+To be filled in when the checklist is done.
