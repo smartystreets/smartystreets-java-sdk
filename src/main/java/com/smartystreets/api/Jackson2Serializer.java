@@ -1,0 +1,55 @@
+package com.smartystreets.api;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+
+/**
+ * A <b>Serializer</b> that uses Jackson 2 (<b>com.fasterxml.jackson.core:jackson-databind</b>)
+ * in place of the default Jackson 3 <b>SmartySerializer</b>.<br>
+ * Use it on Android below API 34. Jackson 3 calls <b>Class.isRecord()</b>, which does not
+ * exist there, and the default serializer then fails with <b>NoSuchMethodError</b>.<br>
+ * The SDK declares Jackson 2 as an optional dependency, so you must add
+ * <b>com.fasterxml.jackson.core:jackson-databind</b> 2.x to your own build.<br>
+ * <pre>
+ * new ClientBuilder(credentials).withSerializer(new Jackson2Serializer())
+ * </pre>
+ * This class sets Jackson 2 to the Jackson 3 defaults that affect the SDK's JSON,
+ * so it gives the same results as <b>SmartySerializer</b>.
+ */
+public class Jackson2Serializer implements Serializer {
+    private final ObjectMapper mapper;
+
+    public Jackson2Serializer() {
+        this.mapper = JsonMapper.builder()
+            .serializationInclusion(JsonInclude.Include.NON_NULL)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING)
+            .enable(SerializationFeature.WRITE_ENUMS_USING_TO_STRING)
+            .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+            .disable(MapperFeature.USE_GETTERS_AS_SETTERS)
+            .disable(MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS)
+            .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
+            .enable(MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX)
+            .build();
+    }
+
+    public byte[] serialize(Object obj) throws IOException {
+        return this.mapper.writeValueAsBytes(obj);
+    }
+
+    public <T> T deserialize(byte[] payload, Class<T> type) throws IOException {
+        if (payload == null || payload.length == 0) {
+            return null;
+        }
+        return this.mapper.readValue(payload, type);
+    }
+}
