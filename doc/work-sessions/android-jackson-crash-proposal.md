@@ -92,7 +92,7 @@ Thus the stop rule (criterion 6) does not apply, and this branch implements it.
   - Version 2.21.x uses `jackson-annotations` 2.21. Jackson 3.1.7 uses the same version, so the shared annotations jar does not change.
 - `tools.jackson.core:jackson-databind` 3.1.7 stays a normal dependency and stays the default.
 - Android users still need Jackson 3 on the class path. `StatusCodeSender` uses the Jackson 3 tree model to read error bodies, and that path works on API 33 (see 1.1).
-- The `jar-with-dependencies` assembly includes the project's optional dependencies. Thus that fat jar gets Jackson 2 classes (about 2 MB more). The packages differ (`com.fasterxml.jackson.databind` and `tools.jackson.databind`), so no class conflict occurs.
+- The `jar-with-dependencies` assembly includes the project's optional dependencies. Thus that fat jar gets Jackson 2 classes (1,108 new entries; `jackson-databind` 2.21.8 is 1.7 MB and `jackson-core` 2.21.8 is 0.6 MB). No entry is removed. The packages differ (`com.fasterxml.jackson.databind` and `tools.jackson.databind`), so no class conflict occurs.
 
 ### 3.3 Behavior of `Jackson2Serializer`
 
@@ -104,14 +104,19 @@ Jackson 3 changed many defaults from Jackson 2. `Jackson2Serializer` sets the Ja
 - `DeserializationFeature.READ_ENUMS_USING_TO_STRING`: on
 - `SerializationFeature.WRITE_ENUMS_USING_TO_STRING`: on
 - `SerializationFeature.FAIL_ON_EMPTY_BEANS`: off
+- `SerializationFeature.FAIL_ON_ORDER_MAP_BY_INCOMPARABLE_KEY`: off
 - `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY`: on
 - `MapperFeature.USE_GETTERS_AS_SETTERS`: off
 - `MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS`: off
 - `MapperFeature.DEFAULT_VIEW_INCLUSION`: off
 - `MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX`: on
+- `MapperFeature.ALLOW_VOID_VALUED_PROPERTIES`: on
 - Property inclusion `NON_NULL`, the same as `SmartySerializer`.
 
 The list comes from a comparison of the default feature flags of Jackson 3.1.7 `JsonMapper` and Jackson 2.21.8 `ObjectMapper`. Date and time flags are not in the list, because no SDK model uses `java.time` or `java.util.Date`.
+The test `Jackson2SerializerTest.testFeatureFlagsMatchJackson3Defaults` compares each databind feature that exists in both versions. The test found the last two flags in the list. If a later Jackson version changes a default, this test fails.
+
+One difference stays: Jackson 3 exceptions extend `RuntimeException`, and Jackson 2 exceptions extend `IOException`. Thus `Jackson2Serializer` reports bad JSON as an `IOException`, which the `Serializer` interface already declares.
 
 `Jackson2Serializer` builds the mapper one time and keeps it. A configured Jackson 2 `ObjectMapper` is thread-safe.
 
@@ -136,7 +141,8 @@ ClientBuilder builder = new ClientBuilder(credentials)
 | `pom.xml` | Add `com.fasterxml.jackson.core:jackson-databind` 2.21.8 as `optional`. Do not change the version. |
 | `src/main/java/com/smartystreets/api/Jackson2Serializer.java` | New class. |
 | `src/test/java/com/smartystreets/api/Jackson2SerializerTest.java` | New. Same pattern as `SmartySerializerTest`. |
-| `src/test/java/com/smartystreets/api/SerializerParityTest.java` | New. Runs the fixtures of each response type and the batch lookups through both serializers, and compares the results. |
+| `src/test/java/com/smartystreets/api/SerializerParityTest.java` | New. Reads one fixture for each response type with both serializers, and compares the two object graphs field by field and the JSON that each one writes. |
+| `src/test/resources/serializer-parity/*.json` | New. 15 fixtures, copied from the existing model tests (one hand-written fixture for US Reverse Geo, which had none). |
 | `README.md` | New "Android" section. |
 | `doc/work-sessions/android-jackson-crash-proposal.md` | This file. |
 
@@ -144,16 +150,61 @@ Out of scope, and not changed: `Version.java`, the `pom.xml` version, the defaul
 
 ## 5. Checklist
 
-- [ ] Add the optional Jackson 2 dependency to `pom.xml`. Show with `mvn dependency:tree` that the non-optional tree does not change.
-- [ ] Add `Jackson2Serializer` with the settings in 3.3.
-- [ ] Add `Jackson2SerializerTest` (serialize, deserialize, empty payload), same pattern as `SmartySerializerTest`.
-- [ ] Add `SerializerParityTest`: each response type and each batch lookup gives the same result with both serializers.
-- [ ] Add the Android section to `README.md`.
-- [ ] Run `make test`. All tests pass.
-- [ ] Run the device check on API 33 with `ClientBuilder.withSerializer(new Jackson2Serializer())`. No crash.
-- [ ] Try the API 34+ control. Record the result.
-- [ ] Record the after-fix device result in this file (section 6).
+- [x] Add the optional Jackson 2 dependency to `pom.xml`. Show with `mvn dependency:tree` that the non-optional tree does not change.
+- [x] Add `Jackson2Serializer` with the settings in 3.3.
+- [x] Add `Jackson2SerializerTest` (serialize, deserialize, empty payload), same pattern as `SmartySerializerTest`.
+- [x] Add `SerializerParityTest`: each response type gives the same result with both serializers. (The batch lookups are in `Jackson2SerializerTest`.)
+- [x] Add the Android section to `README.md`.
+- [x] Run `make test`. All tests pass.
+- [x] Run the device check on API 33 with `ClientBuilder.withSerializer(new Jackson2Serializer())`. No crash.
+- [x] Try the API 34+ control. Record the result.
+- [x] Record the after-fix device result in this file (section 6).
 
 ## 6. Result after the fix
 
-To be filled in when the checklist is done.
+### 6.1 Unit tests
+
+`make test`: 268 tests, 0 failures (229 before the change, plus 9 in `Jackson2SerializerTest` and 30 in `SerializerParityTest`).
+
+Each mapper setting in 3.3 is needed. When the setting is removed, at least one test fails. A test run with field and setter detection turned off in `Jackson2Serializer` made 4 parity cases fail, so the field-by-field comparison finds mapping differences.
+
+### 6.2 Dependency tree
+
+`mvn dependency:tree` before and after differs only in these two lines. Both are optional, so consumers do not get them:
+
+```
++- com.fasterxml.jackson.core:jackson-databind:jar:2.21.8:compile (optional)
+|  \- com.fasterxml.jackson.core:jackson-core:jar:2.21.8:compile (optional)
+```
+
+`jackson-annotations` stays at 2.21.
+
+### 6.3 Device check on API 33
+
+Same emulator (`Pixel_API_33`, API 33), same D8 and `app_process` steps as in 1.1. The SDK jar is from `mvn package` on this branch.
+
+Mode `jackson2` (the documented Android setup):
+
+```
+vm=2.1.0 SDK_INT=33 mode=jackson2
+PASS  ClientBuilder default transport (OkHttp) builds
+PASS  StatusCodeSender 401 error body (Jackson 3 readTree)
+PASS  Jackson2Serializer.deserialize(us_street fixture)
+PASS  Jackson2Serializer.serialize(Lookup)
+PASS  ClientBuilder.withSerializer(Jackson2Serializer), us_street send()
+PASS  ClientBuilder.withSerializer(Jackson2Serializer), 401 error body
+RESULT: ALL PASS
+```
+
+Mode `default` on this branch still fails the 3 default-serializer cases with the same `NoSuchMethodError`. This is expected: the default serializer does not change for current users.
+
+### 6.4 API 34+ control
+
+Not run. The `pixel` AVD targets `system-images/android-35/google_apis/arm64-v8a/`, and that directory does not exist. The emulator stopped after about 5 seconds with `FATAL | Cannot find AVD system path`. The run rules forbid installing the image.
+
+### 6.5 Remaining risks
+
+- The device result covers API 33 only.
+- The Jackson 3 tree model in `StatusCodeSender` works on API 33 with Jackson 3.1.7. A later Jackson 3 version can change this. The device check covers it, but the unit tests cannot.
+- `Jackson2Serializer` must follow future model changes. The parity tests cover the current models and fixtures only. A new model needs a new fixture in `SerializerParityTest`.
+- The default HTTP transport (OkHttp `okhttp-jvm`) builds on API 33, but this check sends no real HTTP request.
