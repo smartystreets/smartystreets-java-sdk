@@ -10,6 +10,30 @@ You may have noticed this page is curiously sparse. Don't panic, there's [docume
 
 When using this library in an Android project, be sure to exclude commons-logging and httpclient as they will conflict with classes provided by Android.
 
+## Android below API 34
+
+The default serializer uses Jackson 3. Jackson 3 calls `Class.isRecord()`, which Android adds only at API 34. On Android API 33 and lower, the default serializer fails with `java.lang.NoSuchMethodError: No virtual method isRecord()Z`.
+
+If your app supports Android below API 34, use `Jackson2Serializer`:
+
+1. Add Jackson 2 to your build. The SDK declares it as an optional dependency, so your build does not get it automatically.
+
+    ```groovy
+    dependencies {
+        implementation 'com.smartystreets.api:smartystreets-java-sdk:<version>'
+        implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.8'
+    }
+    ```
+
+2. Give a `Jackson2Serializer` to the client builder:
+
+    ```java
+    ClientBuilder builder = new ClientBuilder(credentials)
+            .withSerializer(new Jackson2Serializer());
+    ```
+
+Keep the Jackson 3 dependency. The SDK still uses it to read error messages from the API, and that code does not call `Class.isRecord()`.
+
 [Apache 2.0 License](src/main/resources/LICENSE.txt)
 
 ---
