@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "street": "12TH AV",
+      "locality": "OCEAN GROVE",
+      "administrative_area": "VIC",
+      "postal_code": "3226",
+      "country_iso3": "AUS"
+    },
+    {
+      "street": "MONG FAT STREET",
+      "locality": "TUEN MUN",
+      "administrative_area": "TUEN MUN DISTRICT",
+      "country_iso3": "HKG"
+    },
+    {
+      "entries": 54,
+      "address_text": "11 Laguna Pky Brechin, ON, L0K 1B0",
+      "address_id": "HB5SHA8DBQ8QKS0mED0nRykgGEctOhM2LRs"
+    }
+  ]
+}

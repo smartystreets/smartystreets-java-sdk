@@ -1,0 +1,24 @@
+[
+  {
+    "smarty_key": "123",
+    "data_set_name": "geo-reference",
+    "etag": "ABCD",
+    "attributes": {
+      "census_block": {
+        "accuracy": "block",
+        "geoid": "180759630002012"
+      },
+      "census_county_division": {
+        "accuracy": "exact",
+        "code": "1807581764",
+        "name": "Wayne"
+      },
+      "place": {
+        "accuracy": "exact",
+        "code": "1861236",
+        "name": "Portland",
+        "type": "incorporated"
+      }
+    }
+  }
+]

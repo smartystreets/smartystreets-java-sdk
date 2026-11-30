@@ -1,0 +1,20 @@
+[
+  {
+    "smarty_key": "123",
+    "data_set_name": "property",
+    "data_subset_name": "principal",
+    "etag": "ABCD",
+    "attributes": {
+      "1st_floor_sqft": "1st_Floor_Sqft",
+      "lender_name_2": "Lender_Name_2",
+      "lender_seller_carry_back": "Lender_Seller_Carry_Back",
+      "year_built": "Year_Built",
+      "zoning": "Zoning",
+      "financial_history": [
+        {
+          "code_title_company": "Code_Title_Company"
+        }
+      ]
+    }
+  }
+]

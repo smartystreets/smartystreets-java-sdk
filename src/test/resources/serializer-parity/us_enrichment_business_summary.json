@@ -1,0 +1,16 @@
+[
+  {
+    "smarty_key": "1962995076",
+    "data_set_name": "business",
+    "businesses": [
+      {
+        "company_name": "Acme Corp",
+        "business_id": "ABC123"
+      },
+      {
+        "company_name": "Beta LLC",
+        "business_id": "DEF456"
+      }
+    ]
+  }
+]

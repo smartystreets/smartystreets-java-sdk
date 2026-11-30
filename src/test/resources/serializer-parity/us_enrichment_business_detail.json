@@ -1,0 +1,22 @@
+[
+  {
+    "smarty_key": "7",
+    "data_set_name": "business",
+    "business_id": "ABC123",
+    "attributes": {
+      "company_name": "Acme Corp",
+      "ein": "12-3456789",
+      "primary_sic_code": "1234",
+      "fortune_1000_rank": "250",
+      "year_established": "1998",
+      "url": "acme.example",
+      "email": "hello@acme.example",
+      "phone": "555-1234",
+      "latitude": "40.7128",
+      "longitude": "-74.0060",
+      "city_name": "New York",
+      "state_abbreviation": "NY",
+      "zipcode": "10001"
+    }
+  }
+]

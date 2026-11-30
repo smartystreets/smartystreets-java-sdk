@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "address": {
+        "street": "3214 N University Ave",
+        "city": "Provo",
+        "state_abbreviation": "UT",
+        "zipcode": "84604",
+        "source": "postal",
+        "smarty_key": "1750774478"
+      },
+      "coordinate": {
+        "latitude": 40.27658,
+        "longitude": -111.65759,
+        "accuracy": "Rooftop",
+        "license": 1,
+        "zipcode": "84604"
+      },
+      "distance": 12.5
+    }
+  ]
+}
