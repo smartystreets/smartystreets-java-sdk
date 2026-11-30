@@ -106,6 +106,33 @@ public class Jackson2SerializerTest {
     }
 
     @Test
+    public void testSerializeNullCustomParameterMatchesSmartySerializer() throws Exception {
+        // NON_NULL applies to properties only. A null value in a map (here the @JsonAnyGetter map of
+        // custom parameters) stays in the JSON, the same as in SmartySerializer.
+        List<com.smartystreets.api.us_street.Lookup> lookups = new ArrayList<>();
+        com.smartystreets.api.us_street.Lookup lookup = new com.smartystreets.api.us_street.Lookup("1 Main St");
+        lookup.addCustomParameter("k", null);
+        lookups.add(lookup);
+
+        String expected = new String(smartySerializer.serialize(lookups), StandardCharsets.UTF_8);
+        String actual = new String(jackson2Serializer.serialize(lookups), StandardCharsets.UTF_8);
+
+        assertEquals(expected, actual);
+        assertTrue(actual.contains("\"k\":null"));
+    }
+
+    @Test
+    public void testSerializeMapWithNullValueMatchesSmartySerializer() throws Exception {
+        Map<String, Object> map = new TreeMap<>();
+        map.put("a", null);
+        map.put("b", 1);
+
+        assertEquals(new String(smartySerializer.serialize(map), StandardCharsets.UTF_8),
+                new String(jackson2Serializer.serialize(map), StandardCharsets.UTF_8));
+        assertEquals("{\"a\":null,\"b\":1}", new String(jackson2Serializer.serialize(map), StandardCharsets.UTF_8));
+    }
+
+    @Test
     public void testSerializeUsZipCodeBatchMatchesSmartySerializer() throws Exception {
         ArrayList<Lookup> lookups = new ArrayList<>();
         Lookup lookup = new Lookup("Provo", "UT", "84604");

@@ -20,15 +20,19 @@ import java.io.IOException;
  * <pre>
  * new ClientBuilder(credentials).withSerializer(new Jackson2Serializer())
  * </pre>
- * This class sets Jackson 2 to the Jackson 3 defaults that affect the SDK's JSON,
- * so it gives the same results as <b>SmartySerializer</b>.
+ * This class sets Jackson 2 to the Jackson 3 defaults that affect the SDK's JSON.
+ * Tests compare its output with <b>SmartySerializer</b> for each SDK model. One difference
+ * stays: for bad JSON it throws an <b>IOException</b>, where Jackson 3 throws an unchecked
+ * <b>JacksonException</b>.
  */
 public class Jackson2Serializer implements Serializer {
     private final ObjectMapper mapper;
 
     public Jackson2Serializer() {
         this.mapper = JsonMapper.builder()
-            .serializationInclusion(JsonInclude.Include.NON_NULL)
+            // NON_NULL for properties only, like SmartySerializer. serializationInclusion(NON_NULL)
+            // would also drop null values inside maps, such as null custom parameters.
+            .defaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.USE_DEFAULTS))
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
