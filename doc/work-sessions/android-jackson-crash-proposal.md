@@ -111,10 +111,11 @@ Jackson 3 changed many defaults from Jackson 2. `Jackson2Serializer` sets the Ja
 - `MapperFeature.DEFAULT_VIEW_INCLUSION`: off
 - `MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX`: on
 - `MapperFeature.ALLOW_VOID_VALUED_PROPERTIES`: on
+- `JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8`: on (Jackson 3 writes an emoji as one UTF-8 character, and Jackson 2 writes it as two `\u` escapes)
 - Property inclusion `NON_NULL`, the same as `SmartySerializer`.
 
 The list comes from a comparison of the default feature flags of Jackson 3.1.7 `JsonMapper` and Jackson 2.21.8 `ObjectMapper`. Date and time flags are not in the list, because no SDK model uses `java.time` or `java.util.Date`.
-The test `Jackson2SerializerTest.testFeatureFlagsMatchJackson3Defaults` compares each databind feature that exists in both versions. The test found the last two flags in the list. If a later Jackson version changes a default, this test fails.
+The test `Jackson2SerializerTest.testFeatureFlagsMatchJackson3Defaults` compares each databind feature and each JSON read and write feature that exists in both versions. The test found the last three flags in the list. `ESCAPE_FORWARD_SLASHES` and `ESCAPE_NON_ASCII` are off in both versions. If a later Jackson version changes a default, this test fails.
 
 One difference stays: Jackson 3 exceptions extend `RuntimeException`, and Jackson 2 exceptions extend `IOException`. Thus `Jackson2Serializer` reports bad JSON as an `IOException`, which the `Serializer` interface already declares.
 
@@ -164,7 +165,7 @@ Out of scope, and not changed: `Version.java`, the `pom.xml` version, the defaul
 
 ### 6.1 Unit tests
 
-`make test`: 268 tests, 0 failures (229 before the change, plus 9 in `Jackson2SerializerTest` and 30 in `SerializerParityTest`).
+`make test`: 269 tests, 0 failures (229 before the change, plus 10 in `Jackson2SerializerTest` and 30 in `SerializerParityTest`).
 
 Each mapper setting in 3.3 is needed. When the setting is removed, at least one test fails. A test run with field and setter detection turned off in `Jackson2Serializer` made 4 parity cases fail, so the field-by-field comparison finds mapping differences.
 
@@ -197,6 +198,8 @@ RESULT: ALL PASS
 ```
 
 Mode `default` on this branch still fails the 3 default-serializer cases with the same `NoSuchMethodError`. This is expected: the default serializer does not change for current users.
+
+JVM control (host JDK 25, not Android): the branch's SDK jar with the `master` dependencies only, thus without Jackson 2 on the class path. Mode `default` passes all 5 cases. Thus the default path does not need Jackson 2, and the check program passes where `Class.isRecord()` exists.
 
 ### 6.4 API 34+ control
 
