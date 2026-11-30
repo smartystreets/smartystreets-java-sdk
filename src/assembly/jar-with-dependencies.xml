@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The stock maven-assembly-plugin "jar-with-dependencies" descriptor, with one change:
+  it leaves out the optional Jackson 2 jars (com.fasterxml.jackson.core:jackson-databind and
+  jackson-core). Only Jackson2Serializer uses them, and users who need it add Jackson 2
+  themselves. Unrelocated Jackson 2 classes in this jar could mix with another Jackson 2
+  version on the user's class path. jackson-annotations stays, because Jackson 3 needs it.
+-->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>jar-with-dependencies</id>
+  <formats>
+    <format>jar</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <useProjectArtifact>true</useProjectArtifact>
+      <unpack>true</unpack>
+      <scope>runtime</scope>
+      <excludes>
+        <exclude>com.fasterxml.jackson.core:jackson-databind</exclude>
+        <exclude>com.fasterxml.jackson.core:jackson-core</exclude>
+      </excludes>
+    </dependencySet>
+  </dependencySets>
+</assembly>
