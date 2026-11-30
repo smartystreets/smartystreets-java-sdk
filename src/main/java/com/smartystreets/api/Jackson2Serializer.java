@@ -34,11 +34,13 @@ public class Jackson2Serializer implements Serializer {
             .enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING)
             .enable(SerializationFeature.WRITE_ENUMS_USING_TO_STRING)
             .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .disable(SerializationFeature.FAIL_ON_ORDER_MAP_BY_INCOMPARABLE_KEY)
             .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .disable(MapperFeature.USE_GETTERS_AS_SETTERS)
             .disable(MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS)
             .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
             .enable(MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX)
+            .enable(MapperFeature.ALLOW_VOID_VALUED_PROPERTIES)
             .build();
     }
 
@@ -51,5 +53,9 @@ public class Jackson2Serializer implements Serializer {
             return null;
         }
         return this.mapper.readValue(payload, type);
+    }
+
+    ObjectMapper getMapper() {
+        return this.mapper;
     }
 }
