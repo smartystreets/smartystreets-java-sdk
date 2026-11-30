@@ -92,7 +92,7 @@ Thus the stop rule (criterion 6) does not apply, and this branch implements it.
   - Version 2.21.x uses `jackson-annotations` 2.21. Jackson 3.1.7 uses the same version, so the shared annotations jar does not change.
 - `tools.jackson.core:jackson-databind` 3.1.7 stays a normal dependency and stays the default.
 - Android users still need Jackson 3 on the class path. `StatusCodeSender` uses the Jackson 3 tree model to read error bodies, and that path works on API 33 (see 1.1).
-- The `jar-with-dependencies` assembly includes the project's optional dependencies. Thus that fat jar gets Jackson 2 classes (1,108 new entries; `jackson-databind` 2.21.8 is 1.7 MB and `jackson-core` 2.21.8 is 0.6 MB). No entry is removed. The packages differ (`com.fasterxml.jackson.databind` and `tools.jackson.databind`), so no class conflict occurs.
+- The stock `jar-with-dependencies` descriptor includes the project's optional dependencies. With it, the fat jar got 1,108 unrelocated Jackson 2 entries. These could mix with another Jackson 2 version on a user's class path. Thus the build now uses `src/assembly/jar-with-dependencies.xml`. It is a copy of the stock descriptor that excludes `com.fasterxml.jackson.core:jackson-databind` and `jackson-core`. The artifact name and classifier do not change. The fat jar is now the same as on `master`, plus `com/smartystreets/api/Jackson2Serializer.class`. Fat-jar users who want `Jackson2Serializer` add Jackson 2 themselves, the same as Maven and Gradle users.
 
 ### 3.3 Behavior of `Jackson2Serializer`
 
@@ -112,7 +112,7 @@ Jackson 3 changed many defaults from Jackson 2. `Jackson2Serializer` sets the Ja
 - `MapperFeature.FIX_FIELD_NAME_UPPER_CASE_PREFIX`: on
 - `MapperFeature.ALLOW_VOID_VALUED_PROPERTIES`: on
 - `JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8`: on (Jackson 3 writes an emoji as one UTF-8 character, and Jackson 2 writes it as two `\u` escapes)
-- Property inclusion `NON_NULL`, the same as `SmartySerializer`.
+- Property inclusion `NON_NULL` for values, and `USE_DEFAULTS` for content, the same as `SmartySerializer` (`withValueInclusion(NON_NULL)`). Do not use the Jackson 2 shortcut `serializationInclusion(NON_NULL)`: it also drops null values inside maps, for example a null custom parameter in the `us_street.Lookup` `@JsonAnyGetter` map.
 
 The list comes from a comparison of the default feature flags of Jackson 3.1.7 `JsonMapper` and Jackson 2.21.8 `ObjectMapper`. Date and time flags are not in the list, because no SDK model uses `java.time` or `java.util.Date`.
 The test `Jackson2SerializerTest.testFeatureFlagsMatchJackson3Defaults` compares each databind feature and each JSON read and write feature that exists in both versions. The test found the last three flags in the list. `ESCAPE_FORWARD_SLASHES` and `ESCAPE_NON_ASCII` are off in both versions. If a later Jackson version changes a default, this test fails.
@@ -139,7 +139,8 @@ ClientBuilder builder = new ClientBuilder(credentials)
 
 | File | Change |
 |---|---|
-| `pom.xml` | Add `com.fasterxml.jackson.core:jackson-databind` 2.21.8 as `optional`. Do not change the version. |
+| `pom.xml` | Add `com.fasterxml.jackson.core:jackson-databind` 2.21.8 as `optional`. Point the assembly plugin at the new descriptor. Do not change the version. |
+| `src/assembly/jar-with-dependencies.xml` | New. The stock fat-jar descriptor without the Jackson 2 jars. |
 | `src/main/java/com/smartystreets/api/Jackson2Serializer.java` | New class. |
 | `src/test/java/com/smartystreets/api/Jackson2SerializerTest.java` | New. Same pattern as `SmartySerializerTest`. |
 | `src/test/java/com/smartystreets/api/SerializerParityTest.java` | New. Reads one fixture for each response type with both serializers, and compares the two object graphs field by field and the JSON that each one writes. |
@@ -165,7 +166,7 @@ Out of scope, and not changed: `Version.java`, the `pom.xml` version, the defaul
 
 ### 6.1 Unit tests
 
-`make test`: 269 tests, 0 failures (229 before the change, plus 10 in `Jackson2SerializerTest` and 30 in `SerializerParityTest`).
+`make test`: 271 tests, 0 failures (229 before the change, plus 12 in `Jackson2SerializerTest` and 30 in `SerializerParityTest`).
 
 Each mapper setting in 3.3 is needed. When the setting is removed, at least one test fails. A test run with field and setter detection turned off in `Jackson2Serializer` made 4 parity cases fail, so the field-by-field comparison finds mapping differences.
 
@@ -179,6 +180,14 @@ Each mapper setting in 3.3 is needed. When the setting is removed, at least one 
 ```
 
 `jackson-annotations` stays at 2.21.
+
+Fat jar: `unzip -Z1` of `target/smartystreets-java-sdk-0.0.0-jar-with-dependencies.jar` on `master` and on this branch differ by one entry, `com/smartystreets/api/Jackson2Serializer.class`. It has 0 Jackson 2 `databind` or `core` entries, 76 `jackson-annotations` entries and 941 Jackson 3 `databind` entries.
+
+### 6.2a Review round 1
+
+- Null map values: `Jackson2Serializer` first used `serializationInclusion(NON_NULL)` and dropped `"k":null` for a null custom parameter. Fixed. Two byte-comparison tests (a `us_street` batch with a null custom parameter, and a plain map with a null value) failed before the fix and pass after it.
+- Fat jar: fixed with the custom descriptor (see 3.2). No unit test covers it, because `make test` runs before `package` builds the fat jar. The `unzip -Z1` comparison above is the check.
+- The device check and the JVM control ran again on the final code, with the same results as below.
 
 ### 6.3 Device check on API 33
 
