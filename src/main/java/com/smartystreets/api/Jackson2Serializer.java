@@ -16,7 +16,9 @@ import java.io.IOException;
  * Use it on Android below API 34. Jackson 3 calls <b>Class.isRecord()</b>, which does not
  * exist there, and the default serializer then fails with <b>NoSuchMethodError</b>.<br>
  * The SDK declares Jackson 2 as an optional dependency, so you must add
- * <b>com.fasterxml.jackson.core:jackson-databind</b> 2.x to your own build.<br>
+ * <b>com.fasterxml.jackson.core:jackson-databind</b> 2.21 or later to your own build.<br>
+ * Older 2.x versions do not have all the features that this class sets, and the constructor
+ * then fails with <b>NoSuchFieldError</b>.<br>
  * <pre>
  * new ClientBuilder(credentials).withSerializer(new Jackson2Serializer())
  * </pre>

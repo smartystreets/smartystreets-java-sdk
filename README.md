@@ -16,7 +16,8 @@ The default serializer uses Jackson 3. Jackson 3 calls `Class.isRecord()`, which
 
 If your app supports Android below API 34, use `Jackson2Serializer`:
 
-1. Add Jackson 2 to your build. The SDK declares it as an optional dependency, so your build does not get it automatically.
+1. Add Jackson 2, version 2.21 or later, to your build. The SDK declares it as an optional dependency, so your build does not get it automatically.
+   Older 2.x versions fail with `NoSuchFieldError` when you create a `Jackson2Serializer`.
 
     ```groovy
     dependencies {
