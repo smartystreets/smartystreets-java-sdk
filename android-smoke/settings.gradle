@@ -1,0 +1,25 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        // The SDK under test, installed by `mvn install` from the repo root.
+        // Only the SDK comes from here; its transitive dependencies come from
+        // Maven Central, exactly as they would for a real app.
+        mavenLocal {
+            content {
+                includeGroup "com.smartystreets.api"
+            }
+        }
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "android-smoke"

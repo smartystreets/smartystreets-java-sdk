@@ -1,0 +1,26 @@
+plugins {
+    id "com.android.library" version "8.13.2"
+}
+
+android {
+    namespace "com.smartystreets.smoke"
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // 0.0.0 is the placeholder version in the SDK's pom.xml.
+    implementation "com.smartystreets.api:smartystreets-java-sdk:0.0.0"
+
+    androidTestImplementation "androidx.test:runner:1.7.0"
+    androidTestImplementation "androidx.test.ext:junit:1.3.0"
+}
