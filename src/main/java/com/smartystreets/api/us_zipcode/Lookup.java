@@ -68,6 +68,7 @@ public class Lookup implements Serializable {
         return this.zipcode;
     }
 
+    @JsonProperty("input_id")
     public String getInputId() {
         return this.inputId;
     }

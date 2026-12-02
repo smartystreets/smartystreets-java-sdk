@@ -29,6 +29,16 @@ public class SmartySerializerTest {
     }
 
     @Test
+    public void testSerializeUsZipCodeLookupSendsInputIdAsInputId() throws Exception {
+        ArrayList<Lookup> lookups = new ArrayList<>();
+        lookups.add(new Lookup("Provo", "Utah", "84601").setInputId("my-id"));
+
+        String json = new String(smartySerializer.serialize(lookups));
+
+        assertEquals("[{\"city\":\"Provo\",\"input_id\":\"my-id\",\"state\":\"Utah\",\"zipcode\":\"84601\"}]", json);
+    }
+
+    @Test
     public void testDeserialize() throws Exception {
         Result[] results = smartySerializer.deserialize(expectedJsonOutput.getBytes(), Result[].class);
 
