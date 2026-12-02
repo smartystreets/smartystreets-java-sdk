@@ -4,7 +4,7 @@ import com.smartystreets.api.BasicAuthCredentials;
 import com.smartystreets.api.exceptions.SmartyException;
 import com.smartystreets.api.us_street.*;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.smartystreets.api.ClientBuilder;
 
 import java.io.IOException;
@@ -43,7 +43,7 @@ public class UsStreetComponentAnalysisExample {
             ComponentAnalysis componentAnalysis = firstCandidate.getAnalysis().getComponents();
 
             JsonMapper mapper = JsonMapper.builder()
-                .changeDefaultPropertyInclusion(incl -> incl.withValueInclusion(JsonInclude.Include.NON_NULL))
+                .serializationInclusion(JsonInclude.Include.NON_NULL)
                 .build();
 
             System.out.println("Component Analysis Results:\n" + mapper.writeValueAsString(componentAnalysis));

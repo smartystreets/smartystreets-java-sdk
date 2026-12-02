@@ -12,6 +12,12 @@ make clean             # Clean and reset version files
 make publish           # Full publish workflow with version updates
 ```
 
+Android smoke test (`android-smoke/`, runs in CI on an API 26 emulator; needs an Android SDK and emulator locally):
+```bash
+mvn -B -ntp install -DskipTests -DskipITs -Dgpg.skip
+cd android-smoke && gradle connectedDebugAndroidTest
+```
+
 Run a single test class:
 ```bash
 mvn test -Dtest=ClientTest
@@ -28,7 +34,7 @@ This is the official SmartyStreets Java SDK for address validation and geocoding
 
 ### Dependencies
 
-- **Jackson 3.x** (`tools.jackson.core:jackson-databind`) for JSON serialization
+- **Jackson 2.x** (`com.fasterxml.jackson.core:jackson-databind`) for JSON serialization. Do not upgrade to Jackson 3.x: it requires Android API 34+. `SmartySerializer` pins the Jackson 3 defaults that releases 5.1.0-7.4.0 shipped with; `SmartySerializerTest` guards them.
 - **OkHttp 5.x** (`com.squareup.okhttp3:okhttp-jvm`) for HTTP
 - **JUnit 4** + **Mockito 5** for testing
 

@@ -10,6 +10,8 @@ You may have noticed this page is curiously sparse. Don't panic, there's [docume
 
 When using this library in an Android project, be sure to exclude commons-logging and httpclient as they will conflict with classes provided by Android.
 
+Android API level 26 or later is supported. The SDK uses Jackson 2.x for JSON because Jackson 3.x requires API level 34. The `android-smoke` project runs the SDK on an API 26 emulator in CI.
+
 [Apache 2.0 License](src/main/resources/LICENSE.txt)
 
 ---

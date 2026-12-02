@@ -1,9 +1,9 @@
 package com.smartystreets.api;
 
 import com.smartystreets.api.exceptions.*;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -62,12 +62,12 @@ public class StatusCodeSender implements Sender {
                 StringBuilder joined = new StringBuilder();
                 for (JsonNode error : MAPPER.readTree(body).path("errors")) {
                     JsonNode message = error.path("message");
-                    if (!message.isString() || message.asString().isBlank()) continue;
+                    if (!message.isTextual() || message.asText().isBlank()) continue;
                     if (joined.length() > 0) joined.append(' ');
-                    joined.append(message.asString().trim());
+                    joined.append(message.asText().trim());
                 }
                 if (joined.length() > 0) return joined.toString();
-            } catch (JacksonException ignored) {
+            } catch (JsonProcessingException ignored) {
             }
         }
         return (fallback + " Body: " + body).trim();
